@@ -1,0 +1,36 @@
+# =============================================================
+# SocialPilot AI - Docker Compose (Development Override)
+# =============================================================
+# Use this file WITH the main docker-compose.yml for development:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# This overrides production settings with development-friendly ones:
+# - Mounts source code as volumes (live reload)
+# - Enables debug mode
+# - Uses development commands
+# =============================================================
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    command: ["npm", "run", "dev"]
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules  # Prevent overwriting container node_modules
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    volumes:
+      - ./backend:/app
+      - /app/venv  # Prevent overwriting container venv
+    environment:
+      - APP_ENV=development
+      - DEBUG=true

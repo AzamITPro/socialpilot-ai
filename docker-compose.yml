@@ -1,0 +1,99 @@
+# =============================================================
+# SocialPilot AI - Docker Compose (Production-like)
+# =============================================================
+# This file defines all services needed to run the full application
+# in containers. For local development, use docker-compose.dev.yml.
+#
+# Usage:
+#   docker compose up --build
+#   docker compose down
+#
+# NOTE: Docker Desktop must be installed to use this file.
+#       This file is created in Phase 1 but not actively used
+#       until Docker Desktop is installed.
+# =============================================================
+
+services:
+  # ----- Frontend -----
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ----- Backend (FastAPI) -----
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=production
+      - DEBUG=false
+      - ALLOWED_ORIGINS=http://localhost:3000
+      - DATABASE_URL=postgresql+asyncpg://socialpilot:socialpilot@postgres:5432/socialpilot
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ----- PostgreSQL Database -----
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5433:5432"  # 5433 to avoid conflict with local PostgreSQL
+    environment:
+      POSTGRES_USER: socialpilot
+      POSTGRES_PASSWORD: socialpilot
+      POSTGRES_DB: socialpilot
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U socialpilot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ----- Redis -----
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"  # 6380 to avoid conflict with local Redis
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ----- Background Worker (Phase 8) -----
+  # worker:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile
+  #   command: ["python", "-m", "app.jobs.worker"]
+  #   environment:
+  #     - DATABASE_URL=postgresql+asyncpg://socialpilot:socialpilot@postgres:5432/socialpilot
+  #     - REDIS_URL=redis://redis:6379/0
+  #   depends_on:
+  #     - backend
+  #     - redis
+
+volumes:
+  postgres_data:
+  redis_data:
